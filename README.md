@@ -60,13 +60,21 @@ blurs small regions.
 Lays a dark entropy map over a whole wallpaper:
 
 ```sh
-emap-wall [-z ZOOM] [-m MAX] [-w WINDOW] [-f FROM,TO] FILE BASE OUT
-emap-wall -w 64 -f 40,70 /usr/local/bin/dwm wall.png wall-emap.png
-feh --bg-fill wall-emap.png
+emap-wall [-e] [-z ZOOM] [-m MAX] [-w WINDOW] [-f FROM,TO] FILE BASE OUT
+
+# the map alone, on black
+magick -size 1920x1080 xc:black black.png
+emap-wall -e -w 64 -m 56 /usr/local/bin/dwm black.png wall.png
+
+# the map behind a picture, fading out toward the right
+emap-wall -w 64 -f 40,70 /usr/local/bin/dwm picture.png wall.png
+
+feh --bg-fill wall.png
 ```
 
 | option | meaning | default |
 |---|---|---|
+| `-e` | spread the grays evenly (histogram equalisation) before darkening: more texture, but a gray no longer stands for a fixed entropy | off |
 | `-z ZOOM` | size of one map pixel on screen; the map is the wallpaper's size divided by ZOOM | 2 |
 | `-m MAX` | brightest gray of the map, 0 to 255 | 48 |
 | `-w WINDOW` | bytes per entropy window, passed to emap | 256 |

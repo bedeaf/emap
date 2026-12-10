@@ -1,8 +1,10 @@
 #!/bin/sh
 # emap-wall: lay FILE's entropy map over a whole wallpaper.
 #
-#   emap-wall [-z ZOOM] [-m MAX] [-w WINDOW] [-f FROM,TO] FILE BASE OUT
+#   emap-wall [-e] [-z ZOOM] [-m MAX] [-w WINDOW] [-f FROM,TO] FILE BASE OUT
 #
+#   -e          spread the grays evenly (histogram equalisation) before darkening:
+#               more texture, but a gray no longer stands for a fixed entropy
 #   -z ZOOM     size of one map pixel on screen; the map is BASE's size / ZOOM (default 2)
 #   -m MAX      brightest gray of the map, 0-255 (default 48); keep it dark so the
 #               map stays behind the wallpaper instead of on top of it
@@ -14,18 +16,19 @@
 # than the map. Needs emap and ImageMagick 7 (magick).
 set -eu
 
-zoom=2 max=48 window=256 fade=
-while getopts z:m:w:f: opt; do
+eq= zoom=2 max=48 window=256 fade=
+while getopts ez:m:w:f: opt; do
     case $opt in
+        e) eq=-equalize ;;
         z) zoom=$OPTARG ;;
         m) max=$OPTARG ;;
         w) window=$OPTARG ;;
         f) fade=$OPTARG ;;
-        *) sed -n '4,12s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+        *) sed -n '4,14s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
     esac
 done
 shift $((OPTIND - 1))
-[ $# -eq 3 ] || { sed -n '4,12s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[ $# -eq 3 ] || { sed -n '4,14s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 file=$1 base=$2 out=$3
 
 tmp=$(mktemp "${TMPDIR:-/tmp}/emap-wall.XXXXXX")
@@ -42,9 +45,9 @@ if [ -n "$fade" ]; then
     mask="xc: -fx tt=(i/w*100-($from))/(($to)-($from));tt=tt<0?0:(tt>1?1:tt);0.5+0.5*cos(pi*tt)"
 fi
 
-# $mask is split into words on purpose.
+# $eq and $mask are split into words on purpose.
 # shellcheck disable=SC2086
 magick "$base" \
-    \( "pgm:$tmp" -filter point -resize "${w}x${h}!" +level "0,$((max * 100 / 255))%" \
+    \( "pgm:$tmp" $eq -filter point -resize "${w}x${h}!" +level "0,$((max * 100 / 255))%" \
        \( -size "${w}x${h}" $mask \) -compose multiply -composite \) \
     -compose lighten -composite "$out"
