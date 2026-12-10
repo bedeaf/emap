@@ -1,0 +1,44 @@
+#!/bin/sh
+# emap-wall: draw FILE's entropy map onto a wallpaper.
+#
+#   emap-wall [-s SIDE] [-z ZOOM] [-m MAX] [-x X] [-y Y] FILE BASE OUT
+#
+#   -s SIDE  map side in pixels before zooming, a power of two (default 256)
+#   -z ZOOM  whole-number zoom, nearest neighbour so pixels stay sharp (default 3)
+#   -m MAX   brightest gray of the map, 0-255 (default 48); keep it dark so the
+#            map sits behind the wallpaper instead of on top of it
+#   -x X, -y Y  top-left corner; default: vertically centred, left margin equal
+#            to the top margin
+#
+# The map is blended with "lighten", so it only shows where BASE is darker
+# than the map. Needs emap and ImageMagick 7 (magick).
+set -eu
+
+side=256 zoom=3 max=48 x= y=
+while getopts s:z:m:x:y: opt; do
+    case $opt in
+        s) side=$OPTARG ;;
+        z) zoom=$OPTARG ;;
+        m) max=$OPTARG ;;
+        x) x=$OPTARG ;;
+        y) y=$OPTARG ;;
+        *) sed -n '4,10s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ $# -eq 3 ] || { sed -n '4,10s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+file=$1 base=$2 out=$3
+
+tmp=$(mktemp "${TMPDIR:-/tmp}/emap-wall.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+emap -s "$side" "$file" > "$tmp"
+
+size=$((side * zoom))
+h=$(magick identify -format '%h' "$base")
+[ -n "$y" ] || y=$(((h - size) / 2))
+[ -n "$x" ] || x=$y
+
+magick "$base" \
+    \( "pgm:$tmp" -filter point -resize "${size}x${size}" \
+       +level "0,$((max * 100 / 255))%" \) \
+    -geometry "+$x+$y" -compose lighten -composite "$out"
