@@ -10,9 +10,10 @@ byte is to guess:
 - **gray**: structured data, such as machine code, tables and text
 - **near white**: bytes that look random, such as compressed or encrypted data or hash tables
 
-By default the pixels follow a Hilbert curve. Bytes that sit close together in
-the file stay close together in the image, so sections show up as blobs. `-l`
-lays the pixels out in plain rows instead.
+By default the pixels follow a generalized Hilbert curve, which fills a
+rectangle of any size. Bytes that sit close together in the file stay close
+together in the image, so sections show up as blobs. `-l` lays the pixels out
+in plain rows instead.
 
 ![libc.so.6 along a Hilbert curve (left) and in rows (right)](example.png)
 
@@ -28,13 +29,13 @@ You need a C++20 compiler. `emap-wall` also needs ImageMagick 7 (`magick`).
 ## Usage
 
 ```sh
-emap [-s SIDE] [-w WINDOW] [-l] FILE > out.pgm
+emap [-s SIZE] [-w WINDOW] [-l] FILE > out.pgm
 magick out.pgm out.png
 ```
 
 | option | meaning | default |
 |---|---|---|
-| `-s SIDE` | image is SIDE x SIDE pixels, a power of two up to 8192 | 256 |
+| `-s SIZE` | `WIDTHxHEIGHT`, or one number for a square; each side 1 to 8192 | 256 |
 | `-w WINDOW` | bytes measured around each pixel, 2 to 65536 | 256 |
 | `-l` | rows instead of a Hilbert curve | off |
 
@@ -56,14 +57,27 @@ blurs small regions.
 
 ## emap-wall
 
-Puts a dark entropy map onto a wallpaper:
+Lays a dark entropy map over a whole wallpaper:
 
 ```sh
-emap-wall [-s SIDE] [-z ZOOM] [-m MAX] [-x X] [-y Y] FILE BASE OUT
-emap-wall /usr/local/bin/dwm wall.png wall-emap.png && feh --bg-fill wall-emap.png
+emap-wall [-z ZOOM] [-m MAX] [-w WINDOW] [-f FROM,TO] FILE BASE OUT
+emap-wall -w 64 -f 40,70 /usr/local/bin/dwm wall.png wall-emap.png
+feh --bg-fill wall-emap.png
 ```
 
-The map is zoomed with nearest-neighbour scaling, so its pixels stay sharp. Its
-brightest gray is `MAX`, 48 by default. emap-wall blends it in with "lighten",
-so it shows only where the wallpaper is darker than the map. By default the map
-is centred vertically, and its left margin matches its top margin.
+| option | meaning | default |
+|---|---|---|
+| `-z ZOOM` | size of one map pixel on screen; the map is the wallpaper's size divided by ZOOM | 2 |
+| `-m MAX` | brightest gray of the map, 0 to 255 | 48 |
+| `-w WINDOW` | bytes per entropy window, passed to emap | 256 |
+| `-f FROM,TO` | fade the map out between FROM% and TO% of the width; `70,40` fades toward the left | no fade |
+
+emap-wall blends the map in with "lighten", so it shows only where the
+wallpaper is darker than the map. For a small file such as a 100 KB binary, a
+smaller window (`-w 64`) keeps more detail.
+
+## Credits
+
+The curve is a C++ port of [gilbert](https://github.com/jakubcerveny/gilbert)
+by Jakub Červený, under the 2-clause BSD license. The full notice is in
+`emap.cpp`.
